@@ -35,7 +35,6 @@
     adminUsername: document.getElementById('adminUsername'),
     adminPassword: document.getElementById('adminPassword'),
     loginError: document.getElementById('loginError'),
-    fillDemoBtn: document.getElementById('fillDemoBtn'),
     logoutBtn: document.getElementById('logoutBtn'),
 
     faceStatusBadge: document.getElementById('faceStatusBadge'),
@@ -238,7 +237,7 @@
   function saveFaceProfile(profile) {
     try {
       localStorage.setItem(FACE_PROFILE_KEY, JSON.stringify(profile));
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function setFaceStatus(text, tone = 'info') {
@@ -361,7 +360,7 @@
   function completeFaceVerification(modeLabel) {
     try {
       sessionStorage.setItem(FACE_AUTH_KEY, 'true');
-    } catch (_) {}
+    } catch (_) { }
     el.faceScannerWrap.classList.remove('scanning');
     el.faceScannerWrap.classList.add('verified');
     setFaceStatus('Face ID Verified ✓', 'success');
@@ -450,7 +449,7 @@
   function handleReenrollFace() {
     try {
       localStorage.removeItem(FACE_PROFILE_KEY);
-    } catch (_) {}
+    } catch (_) { }
     el.faceError.hidden = true;
     updateFaceProfileUi();
     setFaceStatus('Profile cleared — click Enroll & Verify Face ID');
@@ -486,7 +485,7 @@
       try {
         sessionStorage.setItem(AUTH_KEY, 'true');
         sessionStorage.removeItem(FACE_AUTH_KEY);
-      } catch (_) {}
+      } catch (_) { }
       renderAuthGate();
       showToast('Credentials verified — complete Face ID');
     } else {
@@ -501,7 +500,7 @@
     try {
       sessionStorage.removeItem(AUTH_KEY);
       sessionStorage.removeItem(FACE_AUTH_KEY);
-    } catch (_) {}
+    } catch (_) { }
     el.loginForm.reset();
     el.loginError.hidden = true;
     el.faceError.hidden = true;
@@ -953,11 +952,6 @@
   // ---------- Event Wiring ----------
   function bindEvents() {
     el.loginForm.addEventListener('submit', handleLoginSubmit);
-    el.fillDemoBtn.addEventListener('click', () => {
-      el.adminUsername.value = ADMIN_CREDENTIALS.username;
-      el.adminPassword.value = ADMIN_CREDENTIALS.password;
-      el.loginError.hidden = true;
-    });
     el.logoutBtn.addEventListener('click', handleLogout);
 
     el.scanFaceBtn.addEventListener('click', handleFaceScan);
