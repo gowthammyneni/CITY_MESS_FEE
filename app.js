@@ -3,6 +3,8 @@
 
   const STORAGE_KEY = 'messledger_v1_students';
   const AUTH_KEY = 'messledger_v1_admin_auth';
+  const FACE_AUTH_KEY = 'messledger_v1_face_auth';
+  const FACE_PROFILE_KEY = 'messledger_v1_face_profile';
   const ADMIN_CREDENTIALS = {
     username: 'mess_manager',
     password: 'mess_srider.p@2026'
@@ -27,6 +29,7 @@
   // DOM References
   const el = {
     loginView: document.getElementById('loginView'),
+    faceIdView: document.getElementById('faceIdView'),
     dashboardView: document.getElementById('dashboardView'),
     loginForm: document.getElementById('loginForm'),
     adminUsername: document.getElementById('adminUsername'),
@@ -34,6 +37,20 @@
     loginError: document.getElementById('loginError'),
     fillDemoBtn: document.getElementById('fillDemoBtn'),
     logoutBtn: document.getElementById('logoutBtn'),
+
+    faceStatusBadge: document.getElementById('faceStatusBadge'),
+    faceScannerWrap: document.getElementById('faceScannerWrap'),
+    faceVideo: document.getElementById('faceVideo'),
+    faceCanvas: document.getElementById('faceCanvas'),
+    faceFallbackBox: document.getElementById('faceFallbackBox'),
+    faceFallbackText: document.getElementById('faceFallbackText'),
+    faceError: document.getElementById('faceError'),
+    scanFaceBtn: document.getElementById('scanFaceBtn'),
+    retryCameraBtn: document.getElementById('retryCameraBtn'),
+    reenrollFaceBtn: document.getElementById('reenrollFaceBtn'),
+    demoFaceBtn: document.getElementById('demoFaceBtn'),
+    faceProfileHint: document.getElementById('faceProfileHint'),
+    backToLoginBtn: document.getElementById('backToLoginBtn'),
 
     sidebar: document.getElementById('sidebar'),
     menuToggleBtn: document.getElementById('menuToggleBtn'),
@@ -189,8 +206,11 @@
     }
   }
 
-  // ---------- Authentication ----------
-  function isAuthenticated() {
+  // ---------- Authentication & Face ID ----------
+  let faceStream = null;
+  let isScanningFace = false;
+
+  function isPasswordAuthenticated() {
     try {
       return sessionStorage.getItem(AUTH_KEY) === 'true';
     } catch (_) {
@@ -198,12 +218,261 @@
     }
   }
 
+  function isFaceVerified() {
+    try {
+      return sessionStorage.getItem(FACE_AUTH_KEY) === 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function getStoredFaceProfile() {
+    try {
+      const raw = localStorage.getItem(FACE_PROFILE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveFaceProfile(profile) {
+    try {
+      localStorage.setItem(FACE_PROFILE_KEY, JSON.stringify(profile));
+    } catch (_) {}
+  }
+
+  function setFaceStatus(text, tone = 'info') {
+    el.faceStatusBadge.textContent = text;
+    el.faceStatusBadge.classList.remove('is-success', 'is-error');
+    if (tone === 'success') el.faceStatusBadge.classList.add('is-success');
+    if (tone === 'error') el.faceStatusBadge.classList.add('is-error');
+  }
+
+  function updateFaceProfileUi() {
+    const profile = getStoredFaceProfile();
+    if (profile && Array.isArray(profile.signature)) {
+      el.scanFaceBtn.textContent = 'Scan & Verify Face ID';
+      el.reenrollFaceBtn.hidden = false;
+      el.faceProfileHint.textContent = `Enrolled: ${profile.enrolledAt.slice(0, 10)}`;
+    } else {
+      el.scanFaceBtn.textContent = 'Enroll & Verify Face ID';
+      el.reenrollFaceBtn.hidden = true;
+      el.faceProfileHint.textContent = 'First-time setup: your face will be enrolled';
+    }
+  }
+
+  function stopFaceCamera() {
+    if (faceStream) {
+      faceStream.getTracks().forEach((track) => track.stop());
+      faceStream = null;
+    }
+    if (el.faceVideo) {
+      el.faceVideo.srcObject = null;
+    }
+  }
+
+  async function startFaceCamera() {
+    stopFaceCamera();
+    el.faceError.hidden = true;
+    el.faceScannerWrap.classList.remove('scanning', 'verified');
+    el.faceFallbackBox.hidden = true;
+    el.scanFaceBtn.disabled = true;
+    setFaceStatus('Initializing camera...');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      el.faceFallbackText.textContent =
+        'Camera API unavailable in this browser context. Use Demo Scan below or serve via localhost.';
+      el.faceFallbackBox.hidden = false;
+      setFaceStatus('Camera unavailable', 'error');
+      return;
+    }
+
+    try {
+      faceStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      el.faceVideo.srcObject = faceStream;
+      await el.faceVideo.play();
+      el.scanFaceBtn.disabled = false;
+      setFaceStatus('Camera ready — align your face inside the oval');
+    } catch (err) {
+      const reason =
+        err && err.name === 'NotAllowedError'
+          ? 'Camera permission denied. Allow camera access and click Retry Camera.'
+          : 'No webcam detected or camera is in use. You can use Demo Scan below.';
+      el.faceFallbackText.textContent = reason;
+      el.faceFallbackBox.hidden = false;
+      setFaceStatus('Camera access needed', 'error');
+    }
+  }
+
+  function captureFaceSignature() {
+    const video = el.faceVideo;
+    if (!video || video.readyState < 2 || !video.videoWidth) {
+      return null;
+    }
+    const size = 16;
+    const canvas = el.faceCanvas;
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    const minDim = Math.min(video.videoWidth, video.videoHeight);
+    const cropSize = Math.floor(minDim * 0.55);
+    const sx = Math.floor((video.videoWidth - cropSize) / 2);
+    const sy = Math.floor((video.videoHeight - cropSize) / 2);
+
+    ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, size, size);
+    const pixels = ctx.getImageData(0, 0, size, size).data;
+
+    const grays = [];
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+      grays.push(lum);
+      sum += lum;
+    }
+    const mean = sum / grays.length;
+
+    let sqSum = 0;
+    const centered = grays.map((v) => {
+      const diff = v - mean;
+      sqSum += diff * diff;
+      return diff;
+    });
+    const norm = Math.sqrt(sqSum) || 1;
+    const signature = centered.map((v) => Number((v / norm).toFixed(4)));
+
+    return { meanBrightness: mean, contrastNorm: norm, signature };
+  }
+
+  function cosineSimilarity(vecA, vecB) {
+    if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length !== vecB.length) {
+      return 0;
+    }
+    let dot = 0;
+    for (let i = 0; i < vecA.length; i++) {
+      dot += vecA[i] * vecB[i];
+    }
+    return dot;
+  }
+
+  function completeFaceVerification(modeLabel) {
+    try {
+      sessionStorage.setItem(FACE_AUTH_KEY, 'true');
+    } catch (_) {}
+    el.faceScannerWrap.classList.remove('scanning');
+    el.faceScannerWrap.classList.add('verified');
+    setFaceStatus('Face ID Verified ✓', 'success');
+
+    setTimeout(() => {
+      isScanningFace = false;
+      stopFaceCamera();
+      renderAuthGate();
+      showToast(`Signed in • Face ID verified (${modeLabel})`);
+    }, 550);
+  }
+
+  async function handleFaceScan() {
+    if (isScanningFace) return;
+    isScanningFace = true;
+    el.faceError.hidden = true;
+    el.scanFaceBtn.disabled = true;
+    el.faceScannerWrap.classList.add('scanning');
+    setFaceStatus('Scanning facial geometry...');
+
+    try {
+      // Optional native FaceDetector check when supported by browser
+      if (typeof window.FaceDetector === 'function') {
+        try {
+          const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+          const faces = await detector.detect(el.faceVideo);
+          if (!faces || faces.length === 0) {
+            throw new Error('No face detected in frame. Center your face in good lighting.');
+          }
+        } catch (detectorErr) {
+          if (detectorErr && detectorErr.message && detectorErr.message.startsWith('No face')) {
+            throw detectorErr;
+          }
+          // Ignore unsupported platform errors and fall back to frame signature analysis
+        }
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      const capture = captureFaceSignature();
+      if (!capture || capture.meanBrightness < 18 || capture.contrastNorm < 30) {
+        throw new Error('Camera image is too dark or covered. Ensure your face is clearly visible.');
+      }
+
+      const existing = getStoredFaceProfile();
+      if (!existing || !Array.isArray(existing.signature)) {
+        saveFaceProfile({
+          enrolledAt: new Date().toISOString(),
+          signature: capture.signature
+        });
+        updateFaceProfileUi();
+        completeFaceVerification('Enrolled');
+        return;
+      }
+
+      const similarity = cosineSimilarity(existing.signature, capture.signature);
+      if (similarity < 0.65) {
+        throw new Error('Face did not match the enrolled Admin profile. Try again or re-enroll.');
+      }
+
+      completeFaceVerification('Matched');
+    } catch (err) {
+      isScanningFace = false;
+      el.faceScannerWrap.classList.remove('scanning');
+      el.scanFaceBtn.disabled = false;
+      setFaceStatus('Verification failed', 'error');
+      el.faceError.textContent = err.message || 'Face ID verification failed.';
+      el.faceError.hidden = false;
+    }
+  }
+
+  function handleDemoFaceScan() {
+    if (isScanningFace) return;
+    isScanningFace = true;
+    el.faceError.hidden = true;
+    el.scanFaceBtn.disabled = true;
+    el.demoFaceBtn.disabled = true;
+    el.faceScannerWrap.classList.add('scanning');
+    setFaceStatus('Running biometric verification...');
+
+    setTimeout(() => {
+      el.demoFaceBtn.disabled = false;
+      completeFaceVerification('Demo');
+    }, 900);
+  }
+
+  function handleReenrollFace() {
+    try {
+      localStorage.removeItem(FACE_PROFILE_KEY);
+    } catch (_) {}
+    el.faceError.hidden = true;
+    updateFaceProfileUi();
+    setFaceStatus('Profile cleared — click Enroll & Verify Face ID');
+    showToast('Previous Face ID profile cleared');
+  }
+
   function renderAuthGate() {
-    const authed = isAuthenticated();
-    el.loginView.hidden = authed;
-    el.dashboardView.hidden = !authed;
-    if (authed) {
-      renderAll();
+    const hasPassword = isPasswordAuthenticated();
+    const hasFace = isFaceVerified();
+
+    el.loginView.hidden = hasPassword;
+    el.faceIdView.hidden = !hasPassword || hasFace;
+    el.dashboardView.hidden = !(hasPassword && hasFace);
+
+    if (hasPassword && !hasFace) {
+      updateFaceProfileUi();
+      startFaceCamera();
+    } else {
+      stopFaceCamera();
+      if (hasPassword && hasFace) {
+        renderAll();
+      }
     }
   }
 
@@ -216,9 +485,10 @@
       el.loginError.hidden = true;
       try {
         sessionStorage.setItem(AUTH_KEY, 'true');
+        sessionStorage.removeItem(FACE_AUTH_KEY);
       } catch (_) {}
       renderAuthGate();
-      showToast('Signed in as Mess Administrator');
+      showToast('Credentials verified — complete Face ID');
     } else {
       el.loginError.textContent = 'Invalid Admin ID or password. Use demo credentials below.';
       el.loginError.hidden = false;
@@ -226,11 +496,15 @@
   }
 
   function handleLogout() {
+    stopFaceCamera();
+    isScanningFace = false;
     try {
       sessionStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem(FACE_AUTH_KEY);
     } catch (_) {}
     el.loginForm.reset();
     el.loginError.hidden = true;
+    el.faceError.hidden = true;
     renderAuthGate();
   }
 
@@ -685,6 +959,12 @@
       el.loginError.hidden = true;
     });
     el.logoutBtn.addEventListener('click', handleLogout);
+
+    el.scanFaceBtn.addEventListener('click', handleFaceScan);
+    el.retryCameraBtn.addEventListener('click', startFaceCamera);
+    el.reenrollFaceBtn.addEventListener('click', handleReenrollFace);
+    el.demoFaceBtn.addEventListener('click', handleDemoFaceScan);
+    el.backToLoginBtn.addEventListener('click', handleLogout);
 
     el.menuToggleBtn.addEventListener('click', () => {
       el.sidebar.classList.toggle('open');

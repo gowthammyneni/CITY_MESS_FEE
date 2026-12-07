@@ -50,13 +50,63 @@
           />
         </div>
         <p id="loginError" class="form-error" role="alert" hidden></p>
-        <button type="submit" class="btn btn-primary btn-full">Sign In to Admin Dashboard</button>
+        <button type="submit" class="btn btn-primary btn-full">Continue to Face ID →</button>
       </form>
 
       <div class="login-hint">
         <span>Demo Admin Credentials:</span>
         <code>admin</code> / <code>mess@2026</code>
         <button type="button" id="fillDemoBtn" class="btn-link">Auto-fill</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 2: Face ID Biometric Verification -->
+  <section id="faceIdView" class="login-screen" aria-label="Face ID Verification" hidden>
+    <div class="login-card faceid-card">
+      <div class="login-brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <h1>Face ID Verification</h1>
+          <p>Step 2 of 2 • Biometric Admin Check</p>
+        </div>
+      </div>
+
+      <div id="faceStatusBadge" class="face-status-badge">Initializing camera...</div>
+
+      <div class="face-scanner-wrap" id="faceScannerWrap">
+        <video id="faceVideo" class="face-video" autoplay playsinline muted></video>
+        <canvas id="faceCanvas" class="sr-only" width="160" height="160"></canvas>
+
+        <div class="face-overlay" aria-hidden="true">
+          <div class="face-ring"></div>
+          <div class="face-scan-line"></div>
+        </div>
+
+        <div id="faceFallbackBox" class="face-fallback" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/>
+          </svg>
+          <p id="faceFallbackText">Camera unavailable or permission denied.</p>
+        </div>
+      </div>
+
+      <p id="faceError" class="form-error" role="alert" hidden></p>
+
+      <div class="face-actions">
+        <button type="button" id="scanFaceBtn" class="btn btn-primary btn-full">
+          Scan &amp; Verify Face ID
+        </button>
+        <div class="face-secondary-actions">
+          <button type="button" id="retryCameraBtn" class="btn btn-secondary btn-sm">Retry Camera</button>
+          <button type="button" id="reenrollFaceBtn" class="btn btn-ghost btn-sm" hidden>Re-enroll Face</button>
+          <button type="button" id="demoFaceBtn" class="btn btn-ghost btn-sm">Demo Scan (No Camera)</button>
+        </div>
+      </div>
+
+      <div class="face-footer-row">
+        <span id="faceProfileHint" class="face-profile-hint">No Face ID profile enrolled yet</span>
+        <button type="button" id="backToLoginBtn" class="btn-link">← Back to Login</button>
       </div>
     </div>
   </section>
@@ -94,7 +144,7 @@
           <div class="admin-avatar" aria-hidden="true">AD</div>
           <div class="admin-meta">
             <span class="admin-name">Mess Administrator</span>
-            <span class="admin-role">Full Access</span>
+            <span class="admin-role">Full Access • Face ID Verified</span>
           </div>
         </div>
         <button type="button" id="logoutBtn" class="btn btn-ghost btn-sm btn-full">Sign Out</button>

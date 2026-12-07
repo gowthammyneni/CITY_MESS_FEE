@@ -317,6 +317,166 @@ select:focus {
   color: var(--text);
 }
 
+/* ---------- Face ID Biometric Step ---------- */
+.faceid-card {
+  max-width: 440px;
+}
+
+.face-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 6px 12px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.face-status-badge.is-success {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.face-status-badge.is-error {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.face-scanner-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0f172a;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  margin-bottom: 16px;
+}
+
+.face-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
+}
+
+.face-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.face-ring {
+  width: 170px;
+  height: 205px;
+  border: 2.5px dashed rgba(96, 165, 250, 0.85);
+  border-radius: 50% / 46%;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.35);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.face-scanner-wrap.scanning .face-ring {
+  border-style: solid;
+  border-color: #38bdf8;
+  transform: scale(1.03);
+}
+
+.face-scanner-wrap.verified .face-ring {
+  border-style: solid;
+  border-color: #34d399;
+}
+
+.face-scan-line {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+  opacity: 0;
+}
+
+.face-scanner-wrap.scanning .face-scan-line {
+  opacity: 1;
+  animation: faceScanSweep 1.3s ease-in-out infinite;
+}
+
+@keyframes faceScanSweep {
+  0% {
+    top: 22%;
+  }
+  50% {
+    top: 76%;
+  }
+  100% {
+    top: 22%;
+  }
+}
+
+.face-fallback {
+  position: absolute;
+  inset: 0;
+  background: #0f172a;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  gap: 10px;
+}
+
+.face-fallback svg {
+  width: 38px;
+  height: 38px;
+  fill: #64748b;
+}
+
+.face-fallback p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+  max-width: 280px;
+}
+
+.face-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.face-secondary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.face-footer-row {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.face-profile-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
 /* ---------- App Shell ---------- */
 .app-shell {
   min-height: 100vh;
